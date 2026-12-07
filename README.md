@@ -394,6 +394,39 @@ systemctl --user enable --now lan-mouse.service
 > [!Important]
 > Make sure to point `ExecStart=/usr/bin/lan-mouse daemon` to the actual `lan-mouse` binary (in case it is not under `/usr/bin`, e.g. when installed manually.
 
+### uinput permissions (Linux)
+
+The `uinput` emulation backend and the seamless Niri transfer need write access
+to `/dev/uinput`. The node only gets the right owner and mode once the `uinput`
+kernel module is loaded: before that, udev keeps a root-only placeholder so that
+opening the node can auto-load the module. An unprivileged user is denied by the
+placeholder before auto-loading can happen, so the module must be loaded at boot.
+
+Install the provided udev rule and module-load entry, then add your user to the
+`uinput` group:
+
+```sh
+sudo install -Dm644 udev/99-uinput.rules /etc/udev/rules.d/99-uinput.rules
+sudo install -Dm644 modules-load.d/uinput.conf /etc/modules-load.d/uinput.conf
+sudo groupadd -r uinput 2>/dev/null || true
+sudo usermod -aG uinput "$USER"
+sudo modprobe uinput
+sudo udevadm control --reload-rules
+sudo udevadm trigger --sysname-match=uinput
+```
+
+Log out and back in afterwards, then verify:
+
+```sh
+ls -l /dev/uinput
+# crw-rw---- 1 root uinput ... /dev/uinput
+```
+
+> [!NOTE]
+> `uinput` should be a system group (GID < 1000). systemd 262 warns when a
+> device node is owned by a regular user group, and support for that is
+> deprecated. If the group already exists with a GID >= 1000, recreate it with
+> `groupadd -r uinput` (or change its GID with `groupmod`) before adding users.
 
 ## Configuration
 To automatically load clients on startup, the file `$XDG_CONFIG_HOME/lan-mouse/config.toml` is parsed.
@@ -517,7 +550,7 @@ The following sections detail the emulation and capture backends provided by lan
 - `libei`: This backend uses [libei](https://gitlab.freedesktop.org/libinput/libei) and is supported by GNOME >= 45 or KDE Plasma >= 6.1.
 - `xdp`: This backend uses the [freedesktop remote-desktop-portal](https://flatpak.github.io/xdg-desktop-portal/#gdbus-org.freedesktop.portal.RemoteDesktop) and is supported on GNOME and Plasma.
 - `x11`: Backend for X11 sessions.
-- `uinput`: Kernel-level Linux input emulation using `/dev/uinput` (requires write access to `/dev/uinput`). Automatically preferred on `niri` so that compositor keybinds (`Mod+...`) work on the receiving machine.
+- `uinput`: Kernel-level Linux input emulation using `/dev/uinput` (requires write access to `/dev/uinput`, see [uinput permissions](#uinput-permissions-linux)). Automatically preferred on `niri` so that compositor keybinds (`Mod+...`) work on the receiving machine.
 - `windows`: Backend for Windows.
 - `macos`: Backend for MacOS.
 

@@ -1,0 +1,7 @@
+# Allow members of the uinput group to create virtual input devices.
+#
+# The uinput kernel module is loaded on demand when /dev/uinput is opened, but
+# before the module is loaded the node is a root-only udev placeholder. Loading
+# the module at boot (see modules-load.d/uinput.conf) lets this rule run and
+# grant the group write access.
+KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="uinput", MODE="0660"

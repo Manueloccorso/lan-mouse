@@ -189,8 +189,17 @@ fn open_uinput_file() -> io::Result<File> {
     opts.write(true)
         .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC);
 
-    opts.open("/dev/uinput")
-        .or_else(|_| opts.open("/dev/input/uinput"))
+    match opts.open("/dev/uinput") {
+        Ok(file) => Ok(file),
+        Err(primary) => match opts.open("/dev/input/uinput") {
+            Ok(file) => Ok(file),
+            // Prefer the error from /dev/uinput. On modern systems that node
+            // exists as a udev placeholder, while /dev/input/uinput usually
+            // does not; reporting the fallback's ENOENT would hide the real
+            // EACCES that points at the missing permissions/udev rule.
+            Err(_) => Err(primary),
+        },
+    }
 }
 
 impl UinputEmulation {

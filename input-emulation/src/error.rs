@@ -147,7 +147,9 @@ pub enum X11EmulationCreationError {
 #[cfg(uinput)]
 #[derive(Debug, Error)]
 pub enum UinputEmulationCreationError {
-    #[error("failed to open /dev/uinput (check permissions/udev rules): {0}")]
+    #[error(
+        "failed to open /dev/uinput (check that the uinput module is loaded and permissions/udev rules are set): {0}"
+    )]
     OpenDevice(std::io::Error),
     #[error("failed to configure uinput device: {0}")]
     SetupDevice(std::io::Error),

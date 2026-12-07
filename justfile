@@ -9,6 +9,10 @@ service_file := "service/lan-mouse.service"
 desktop_file := "it.moccorso.LanMouse.desktop"
 desktop_dir := "/usr/local/share/applications"
 user_service_dir := env("HOME") / ".config/systemd/user"
+udev_rule := "udev/99-uinput.rules"
+udev_dir := "/etc/udev/rules.d"
+modules_load_file := "modules-load.d/uinput.conf"
+modules_load_dir := "/etc/modules-load.d"
 release_binary := "target/release/lan-mouse"
 release_folder := "target/release"
 
@@ -58,6 +62,22 @@ deploy:
     echo "Installing {{ desktop_file }} to {{ desktop_dir }}/{{ desktop_file }}..."
     sudo install -Dm644 "{{ desktop_file }}" "{{ desktop_dir }}/{{ desktop_file }}"
     sudo update-desktop-database "{{ desktop_dir }}" 2>/dev/null || true
+    echo "Installing {{ udev_rule }} to {{ udev_dir }}/99-uinput.rules..."
+    sudo install -Dm644 "{{ udev_rule }}" "{{ udev_dir }}/99-uinput.rules"
+    echo "Installing {{ modules_load_file }} to {{ modules_load_dir }}/uinput.conf..."
+    sudo install -Dm644 "{{ modules_load_file }}" "{{ modules_load_dir }}/uinput.conf"
+    if ! getent group uinput >/dev/null; then
+        echo "Creating the uinput system group..."
+        sudo groupadd -r uinput
+    fi
+    if ! id -nG "$USER" | tr ' ' '\n' | grep -qx uinput; then
+        echo "Adding $USER to the uinput group (log out and back in to apply)..."
+        sudo usermod -aG uinput "$USER"
+    fi
+    echo "Loading uinput and applying udev rules..."
+    sudo modprobe uinput
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --sysname-match=uinput
     echo "Installing {{ service_file }} to {{ user_service_dir }}/{{ service }}..."
     install -Dm644 "{{ service_file }}" "{{ user_service_dir }}/{{ service }}"
     echo "Enabling and starting {{ service }}..."
